@@ -250,7 +250,8 @@ describe('MorePage', () => {
       expect(screen.getByText(/lo que cada usuario del evento trae/i)).toBeInTheDocument();
       expect(screen.getByText(/lo que cada usuario del evento retira/i)).toBeInTheDocument();
       expect(screen.getByText(/trackings cargados por los referentes/i)).toBeInTheDocument();
-      expect(screen.getByText(/monto a cobrar por persona a los participantes del interior/i)).toBeInTheDocument();
+      expect(screen.getByText(/monto a cobrar por persona a los participantes del interior por los envíos directos entre ciudades, con el detalle de cada juego\.$/i)).toBeInTheDocument();
+      expect(screen.queryByText(/columna aparte/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/admin\b/i)).not.toBeInTheDocument();
     });
 
