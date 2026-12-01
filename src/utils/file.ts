@@ -31,3 +31,14 @@ export function downloadBlob(blob: Blob, fileName: string): void {
   // Revoke on the next tick: some browsers start the download after click() returns.
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+const REMITO_EXTENSIONS: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+};
+
+export const remitoFileName = (id: number, contentType: string): string => {
+  const extension = REMITO_EXTENSIONS[contentType];
+  return extension ? `remito-${id}.${extension}` : `remito-${id}`;
+};

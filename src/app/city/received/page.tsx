@@ -136,6 +136,7 @@ export default function CityReceivedPage() {
   const { cityId, cityName, isAdmin, kind, params } = useCityView();
   const asLocation = params.as_location;
   const mathtrade = params.mathtrade;
+  const remitoViewParams = { as_location: asLocation, mathtrade };
   const isReferrer = kind === 'referrer';
   const [tab, setTab] = useState<Tab>('boxes');
   const [trackings, setTrackings] = useState<Tracking[]>([]);
@@ -215,7 +216,7 @@ export default function CityReceivedPage() {
           {(remitos.length > 0 || trackings.length > 0) && (
             <ul className="mt-4 flex flex-col gap-3">
               {remitos.map((remito) => (
-                <RemitoCard key={`remito-${remito.id}`} remito={remito} />
+                <RemitoCard key={`remito-${remito.id}`} remito={remito} viewParams={remitoViewParams} />
               ))}
               {trackings.map((tracking) => (
                 <TrackingCard key={tracking.id} tracking={tracking} onOpenImage={setImageUrl} />

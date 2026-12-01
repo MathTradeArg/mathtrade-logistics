@@ -2,7 +2,11 @@
 
 import { EVENT_LOCATION_ID } from '@/constants/event';
 import { boxLabel } from '@/hooks/boxes/boxGrouping';
+import { StaffError } from '@/components/staff';
+import type { CityViewParams } from '@/hooks/boxes/boxApi';
+import { downloadRemitoFile } from '@/hooks/city/cityApi';
 import type { CityRemito, CityRemitoBox } from '@/types';
+import { downloadBlob, remitoFileName } from '@/utils/file';
 import { formatTradeCode } from '@/utils/tradeCode';
 import { useState } from 'react';
 
@@ -22,9 +26,23 @@ const renderBox = (box: CityRemitoBox) => (
   </div>
 );
 
-export default function RemitoCard({ remito }: { remito: CityRemito }) {
+export default function RemitoCard({ remito, viewParams = {} }: { remito: CityRemito; viewParams?: CityViewParams }) {
   const [open, setOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const gameCount = remito.boxes.reduce((total, box) => total + box.games.length, 0);
+  const openFile = async () => {
+    setDownloading(true);
+    setFileError(null);
+    try {
+      const blob = await downloadRemitoFile(remito.id, viewParams);
+      downloadBlob(blob, remitoFileName(remito.id, blob.type));
+    } catch {
+      setFileError('No se pudo abrir el remito.');
+    } finally {
+      setDownloading(false);
+    }
+  };
   return (
     <li className="staff-card p-4">
       <button type="button" onClick={() => setOpen((prev) => !prev)} aria-expanded={open} className="w-full text-left">
@@ -38,6 +56,10 @@ export default function RemitoCard({ remito }: { remito: CityRemito }) {
           <p className="text-body text-gray-700">{remito.missing_count} sin comprobante</p>
         )}
       </button>
+      <button type="button" onClick={openFile} disabled={downloading} className="staff-btn staff-btn-outline mt-3">
+        {downloading ? 'Abriendo...' : 'Ver remito'}
+      </button>
+      {fileError && <StaffError>{fileError}</StaffError>}
       {open && (
         <div className="mt-3 flex flex-col gap-3 border-t border-stroke pt-3">
           {remito.missing_count > 0 && (
