@@ -39,3 +39,31 @@ export interface CityMember {
   bgg_user?: string | null;
   paid?: boolean;
 }
+
+export interface CityRemitoGame {
+  trade_code: number;
+  title: string;
+  receptor_first_name: string;
+  receptor_last_name: string;
+}
+
+export interface CityRemitoBox {
+  id: number;
+  number: number | null;
+  destination_code: string | null;
+  games: CityRemitoGame[];
+}
+
+export interface CityRemitoMissing {
+  first_name: string;
+  last_name: string;
+}
+
+export interface CityRemito {
+  id: number;
+  created_at: string;
+  boxes: CityRemitoBox[];
+  missing_receipts: CityRemitoMissing[];
+  missing_count: number;
+  under_review_count: number;
+}

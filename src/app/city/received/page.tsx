@@ -5,14 +5,15 @@ import { LoadingSpinner } from '@/components/common/ui';
 import NoCity from '@/components/city/NoCity';
 import ReadOnlyBadge from '@/components/city/ReadOnlyBadge';
 import ReferrerOnly from '@/components/city/ReferrerOnly';
+import RemitoCard from '@/components/city/RemitoCard';
 import { apiErrorMessage } from '@/components/city/errors';
 import { GameRow, StaffEmpty, StaffError, StaffPage, StaffSegmented } from '@/components/staff';
 import { useCityView } from '@/contexts/CityViewContext';
 import { listItems } from '@/hooks/boxes/boxApi';
 import { boxLabel } from '@/hooks/boxes/boxGrouping';
-import { listTrackings } from '@/hooks/city/cityApi';
+import { listRemitos, listTrackings } from '@/hooks/city/cityApi';
 import { EVENT_SHEETS, useXlsxExport } from '@/hooks/useXlsxExport';
-import type { Item, Tracking } from '@/types';
+import type { CityRemito, Item, Tracking } from '@/types';
 import { EVENT_LOCATION_ID } from '@/constants/event';
 import { formatMoney, formatTradeCode, itemBoxLabel, itemShippingCost, trackingUnits } from '@/utils/tradeCode';
 import { useEffect, useMemo, useState } from 'react';
@@ -135,9 +136,11 @@ export default function CityReceivedPage() {
   const { cityId, cityName, isAdmin, kind, params } = useCityView();
   const asLocation = params.as_location;
   const mathtrade = params.mathtrade;
+  const remitoViewParams = { as_location: asLocation, mathtrade };
   const isReferrer = kind === 'referrer';
   const [tab, setTab] = useState<Tab>('boxes');
   const [trackings, setTrackings] = useState<Tracking[]>([]);
+  const [remitos, setRemitos] = useState<CityRemito[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [originFilter, setOriginFilter] = useState('');
   const [viaMeeting, setViaMeeting] = useState(false);
@@ -153,7 +156,18 @@ export default function CityReceivedPage() {
     const view = { as_location: asLocation, mathtrade };
     const load =
       tab === 'boxes'
-        ? listTrackings({ destination: cityId, ...view }).then((rows) => !cancelled && setTrackings(rows))
+        ? Promise.allSettled([listTrackings({ destination: cityId, ...view }), listRemitos(view)]).then(
+            ([trackingResult, remitoResult]) => {
+              if (cancelled) return;
+              setTrackings(trackingResult.status === 'fulfilled' ? trackingResult.value : []);
+              setRemitos(remitoResult.status === 'fulfilled' ? remitoResult.value : []);
+              if (trackingResult.status === 'rejected') {
+                setError(apiErrorMessage(trackingResult.reason, 'No se pudieron cargar las recibidas.'));
+              } else if (remitoResult.status === 'rejected') {
+                setError('No se pudieron cargar los remitos de AMBA.');
+              }
+            },
+          )
         : listItems({ destination: cityId, ...view }).then((rows) => !cancelled && setItems(rows));
     load
       .catch((err) => {
@@ -196,11 +210,14 @@ export default function CityReceivedPage() {
           {/* An admin gets the city they are viewing; every city is in /more.
               The backend only builds the active edition, so no button on a past one. */}
           {mathtrade == null && <CobroButton cityName={cityName} asLocation={isAdmin ? cityId : undefined} />}
-          {!isLoading && !error && trackings.length === 0 && (
+          {!isLoading && !error && remitos.length === 0 && trackings.length === 0 && (
             <StaffEmpty>Todavía no hay envíos hacia tu ciudad.</StaffEmpty>
           )}
-          {trackings.length > 0 && (
+          {(remitos.length > 0 || trackings.length > 0) && (
             <ul className="mt-4 flex flex-col gap-3">
+              {remitos.map((remito) => (
+                <RemitoCard key={`remito-${remito.id}`} remito={remito} viewParams={remitoViewParams} />
+              ))}
               {trackings.map((tracking) => (
                 <TrackingCard key={tracking.id} tracking={tracking} onOpenImage={setImageUrl} />
               ))}

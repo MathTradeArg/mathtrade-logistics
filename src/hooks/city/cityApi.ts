@@ -1,6 +1,7 @@
 import { boxFetch, BoxApiError, queryString, type CityViewParams } from '@/hooks/boxes/boxApi';
-import type { CityMember, CityRef, MathtradeRef, Tracking } from '@/types';
+import type { CityMember, CityRef, CityRemito, MathtradeRef, Tracking } from '@/types';
 import { fileToBase64 } from '@/utils/file';
+import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { compressImage } from '@/utils/imageCompressor';
 
 /** Body of POST/PUT logistics/trackings/. Box ids must be closed boxes of
@@ -16,6 +17,8 @@ export type TrackingInput = {
 
 export const RECEIPT_MAX_BYTES = 500 * 1024;
 
+const REMITO_FILE_TIMEOUT_MS = 45_000;
+
 /** Lists come plain, or paginated as {results} on some endpoints. */
 function rows<T>(data: T[] | { results?: T[] } | undefined): T[] {
   if (Array.isArray(data)) return data;
@@ -29,6 +32,28 @@ export async function listTrackings(
 ): Promise<Tracking[]> {
   const data = await boxFetch<Tracking[]>(`logistics/trackings/${queryString(params)}`);
   return Array.isArray(data) ? data : [];
+}
+
+export async function listRemitos(params: CityViewParams = {}): Promise<CityRemito[]> {
+  const data = await boxFetch<CityRemito[]>(`logistics/remitos/${queryString(params)}`);
+  return Array.isArray(data) ? data : [];
+}
+
+export async function downloadRemitoFile(id: number, params: CityViewParams = {}): Promise<Blob> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+  const response = await fetchWithTimeout(
+    `${process.env.NEXT_PUBLIC_MT_API_HOST ?? ''}logistics/remitos/${id}/file/${queryString(params)}`,
+    { headers: token ? { Authorization: `token ${token}` } : {} },
+    { timeoutMs: REMITO_FILE_TIMEOUT_MS, retries: 0 },
+  );
+  if (!response.ok) {
+    throw new BoxApiError(
+      response.status === 404 ? 'El remito no tiene archivo.' : 'No se pudo abrir el remito.',
+      response.status,
+      null,
+    );
+  }
+  return response.blob();
 }
 
 export async function getTracking(id: number, params: CityViewParams = {}): Promise<Tracking> {

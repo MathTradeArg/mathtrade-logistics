@@ -41,6 +41,16 @@ const tracking = {
     },
   ],
 };
+const remito = {
+  id: 11, created_at: '2026-11-28T15:00:00Z',
+  boxes: [{
+    id: 70, number: 3, destination_code: 'MEN',
+    games: [{ trade_code: 12, title: 'Catan', receptor_first_name: 'Ana', receptor_last_name: 'Paz' }],
+  }],
+  missing_receipts: [{ first_name: 'Eva', last_name: 'Sol' }, { first_name: 'Leo', last_name: 'Paz' }],
+  missing_count: 2,
+  under_review_count: 1,
+};
 const empty = { ...tracking, id: 5, tracking_code: 'AR999', price: null, item_count: 0 };
 
 const items = [
@@ -57,6 +67,7 @@ describe('city received', () => {
     jest.clearAllMocks();
     mockUseAuth.mockReturnValue({ cityAccess: { kind: 'referrer', city: { id: 7, name: 'Mendoza' } } });
     (cityApi.listTrackings as jest.Mock).mockResolvedValue([tracking, empty]);
+    (cityApi.listRemitos as jest.Mock).mockResolvedValue([]);
     (boxApi.listItems as jest.Mock).mockResolvedValue(items);
     mockUseXlsxExport.mockReturnValue({ download: jest.fn(), isLoading: false, error: null, lastDownloadedAt: null });
   });
@@ -77,6 +88,89 @@ describe('city received', () => {
     // Cost is proportional to size: 6000 * 5/6 = 5000 and 6000 * 1/6 = 1000.
     expect(screen.getByText(/00012 · Catan · De Juan Pérez → Ana Paz · .*5\.000,00/)).toBeInTheDocument();
     expect(screen.getByText(/00013 · Combo · De Lía Río → Eva Sol · .*1\.000,00/)).toBeInTheDocument();
+  });
+
+  it('mixes the AMBA remitos with the shipments in the Cajas list', async () => {
+    (cityApi.listRemitos as jest.Mock).mockResolvedValue([remito]);
+    render(<CityReceivedPage />);
+    expect(await screen.findByText(/AMBA · Remito/)).toBeInTheDocument();
+    expect(screen.getByText('Salta · AR123')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(3);
+    fireEvent.click(screen.getByText(/AMBA · Remito/));
+    expect(screen.getByText('Caja MEN-3', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('00012 · Catan · Ana Paz')).toBeInTheDocument();
+  });
+
+  it('shows who is missing a receipt on the remito card', async () => {
+    (cityApi.listRemitos as jest.Mock).mockResolvedValue([remito]);
+    render(<CityReceivedPage />);
+    fireEvent.click(await screen.findByText(/AMBA · Remito/));
+    expect(screen.getByText('Faltan comprobantes (2)')).toBeInTheDocument();
+    expect(screen.getByText('Eva Sol')).toBeInTheDocument();
+  });
+
+  it('asks for the remitos of the viewed city: {} for a referrer, as_location for an admin', async () => {
+    render(<CityReceivedPage />);
+    await screen.findByText('Salta · AR123');
+    expect(cityApi.listRemitos).toHaveBeenCalledWith({});
+    jest.clearAllMocks();
+    (cityApi.listTrackings as jest.Mock).mockResolvedValue([tracking]);
+    (cityApi.listRemitos as jest.Mock).mockResolvedValue([]);
+    sessionStorage.setItem(CITY_VIEW_STORAGE_KEY, JSON.stringify({ asLocation: 9, mathtradeId: null }));
+    (cityApi.listLocations as jest.Mock).mockResolvedValue([{ id: 9, name: 'Córdoba' }]);
+    (cityApi.listMathtrades as jest.Mock).mockResolvedValue([{ id: 1, name: 'MT', active: true }]);
+    mockUseAuth.mockReturnValue({ isAdmin: true, cityAccess: null });
+    render(<CityViewProvider><CityReceivedPage /></CityViewProvider>);
+    await waitFor(() => expect(cityApi.listRemitos).toHaveBeenCalledWith({ as_location: 9 }));
+  });
+
+  it('keeps the shipments and warns when the remitos fail', async () => {
+    (cityApi.listRemitos as jest.Mock).mockRejectedValue(new Error(''));
+    render(<CityReceivedPage />);
+    expect(await screen.findByText('Salta · AR123')).toBeInTheDocument();
+    expect(screen.getByText('No se pudieron cargar los remitos de AMBA.')).toBeInTheDocument();
+  });
+
+  it('keeps the remitos and warns when the shipments fail', async () => {
+    (cityApi.listTrackings as jest.Mock).mockRejectedValue(new Error(''));
+    (cityApi.listRemitos as jest.Mock).mockResolvedValue([remito]);
+    render(<CityReceivedPage />);
+    expect(await screen.findByText(/AMBA · Remito/)).toBeInTheDocument();
+    expect(screen.getByText('No se pudieron cargar las recibidas.')).toBeInTheDocument();
+  });
+
+  it('shows the usual error when both the shipments and the remitos fail', async () => {
+    (cityApi.listTrackings as jest.Mock).mockRejectedValue(new Error(''));
+    (cityApi.listRemitos as jest.Mock).mockRejectedValue(new Error(''));
+    render(<CityReceivedPage />);
+    expect(await screen.findByText('No se pudieron cargar las recibidas.')).toBeInTheDocument();
+    expect(screen.queryByText(/AMBA · Remito/)).not.toBeInTheDocument();
+  });
+
+  it('shows the empty state only when there are no remitos nor shipments', async () => {
+    (cityApi.listTrackings as jest.Mock).mockResolvedValue([]);
+    render(<CityReceivedPage />);
+    expect(await screen.findByText('Todavía no hay envíos hacia tu ciudad.')).toBeInTheDocument();
+  });
+
+  it('does not show the empty state when there are only remitos', async () => {
+    (cityApi.listTrackings as jest.Mock).mockResolvedValue([]);
+    (cityApi.listRemitos as jest.Mock).mockResolvedValue([remito]);
+    render(<CityReceivedPage />);
+    expect(await screen.findByText(/AMBA · Remito/)).toBeInTheDocument();
+    expect(screen.queryByText('Todavía no hay envíos hacia tu ciudad.')).not.toBeInTheDocument();
+  });
+
+  it('does not load the remitos in the Ejemplares tab nor for a local volunteer', async () => {
+    render(<CityReceivedPage />);
+    await screen.findByText('Salta · AR123');
+    jest.clearAllMocks();
+    fireEvent.click(screen.getByRole('button', { name: 'Ejemplares' }));
+    await screen.findByText('00012 · Catan');
+    expect(cityApi.listRemitos).not.toHaveBeenCalled();
+    mockUseAuth.mockReturnValue({ cityAccess: { kind: 'local', city: { id: 7, name: 'Mendoza' } } });
+    render(<CityReceivedPage />);
+    expect(cityApi.listRemitos).not.toHaveBeenCalled();
   });
 
   it('labels a box that left AMBA as <destination code>-<number>', async () => {
