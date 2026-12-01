@@ -9,6 +9,19 @@ import { useState } from 'react';
 const labelOf = (box: CityRemitoBox) =>
   boxLabel({ number: box.number, origin: EVENT_LOCATION_ID, destination_code: box.destination_code });
 
+const renderBox = (box: CityRemitoBox) => (
+  <div key={box.id}>
+    <p className="text-body font-semibold text-gray-900">Caja {labelOf(box)}</p>
+    <ul className="mt-1 text-body text-gray-700">
+      {box.games.map((game, index) => (
+        <li key={`${box.id}-${game.trade_code}-${index}`}>
+          {formatTradeCode(game.trade_code)} · {game.title} · {game.receptor_first_name} {game.receptor_last_name}
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
 export default function RemitoCard({ remito }: { remito: CityRemito }) {
   const [open, setOpen] = useState(false);
   const gameCount = remito.boxes.reduce((total, box) => total + box.games.length, 0);
@@ -21,21 +34,28 @@ export default function RemitoCard({ remito }: { remito: CityRemito }) {
         <p className="text-body text-gray-700">
           Cajas: {remito.boxes.map(labelOf).join(', ') || '—'} · {gameCount} juegos
         </p>
+        {remito.missing_count > 0 && (
+          <p className="text-body text-gray-700">{remito.missing_count} sin comprobante</p>
+        )}
       </button>
       {open && (
         <div className="mt-3 flex flex-col gap-3 border-t border-stroke pt-3">
-          {remito.boxes.map((box) => (
-            <div key={box.id}>
-              <p className="text-body font-semibold text-gray-900">Caja {labelOf(box)}</p>
+          {remito.missing_count > 0 && (
+            <div>
+              <p className="text-body font-semibold text-gray-900">Faltan comprobantes ({remito.missing_count})</p>
               <ul className="mt-1 text-body text-gray-700">
-                {box.games.map((game, index) => (
-                  <li key={`${box.id}-${game.trade_code}-${index}`}>
-                    {formatTradeCode(game.trade_code)} · {game.title} · {game.receptor_first_name} {game.receptor_last_name}
+                {remito.missing_receipts.map((person, index) => (
+                  <li key={`${person.last_name}-${person.first_name}-${index}`}>
+                    {person.first_name} {person.last_name}
                   </li>
                 ))}
               </ul>
             </div>
-          ))}
+          )}
+          {remito.under_review_count > 0 && (
+            <p className="text-body text-gray-700">{remito.under_review_count} en revisión</p>
+          )}
+          {remito.boxes.map(renderBox)}
         </div>
       )}
     </li>

@@ -47,6 +47,9 @@ const remito = {
     id: 70, number: 3, destination_code: 'MEN',
     games: [{ trade_code: 12, title: 'Catan', receptor_first_name: 'Ana', receptor_last_name: 'Paz' }],
   }],
+  missing_receipts: [{ first_name: 'Eva', last_name: 'Sol' }, { first_name: 'Leo', last_name: 'Paz' }],
+  missing_count: 2,
+  under_review_count: 1,
 };
 const empty = { ...tracking, id: 5, tracking_code: 'AR999', price: null, item_count: 0 };
 
@@ -96,6 +99,14 @@ describe('city received', () => {
     fireEvent.click(screen.getByText(/AMBA · Remito/));
     expect(screen.getByText('Caja MEN-3', { exact: true })).toBeInTheDocument();
     expect(screen.getByText('00012 · Catan · Ana Paz')).toBeInTheDocument();
+  });
+
+  it('shows who is missing a receipt on the remito card', async () => {
+    (cityApi.listRemitos as jest.Mock).mockResolvedValue([remito]);
+    render(<CityReceivedPage />);
+    fireEvent.click(await screen.findByText(/AMBA · Remito/));
+    expect(screen.getByText('Faltan comprobantes (2)')).toBeInTheDocument();
+    expect(screen.getByText('Eva Sol')).toBeInTheDocument();
   });
 
   it('asks for the remitos of the viewed city: {} for a referrer, as_location for an admin', async () => {

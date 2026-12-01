@@ -54,8 +54,16 @@ export interface CityRemitoBox {
   games: CityRemitoGame[];
 }
 
+export interface CityRemitoMissing {
+  first_name: string;
+  last_name: string;
+}
+
 export interface CityRemito {
   id: number;
   created_at: string;
   boxes: CityRemitoBox[];
+  missing_receipts: CityRemitoMissing[];
+  missing_count: number;
+  under_review_count: number;
 }
