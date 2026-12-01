@@ -1,5 +1,5 @@
 import { boxFetch, BoxApiError, queryString, type CityViewParams } from '@/hooks/boxes/boxApi';
-import type { CityMember, CityRef, MathtradeRef, Tracking } from '@/types';
+import type { CityMember, CityRef, CityRemito, MathtradeRef, Tracking } from '@/types';
 import { fileToBase64 } from '@/utils/file';
 import { compressImage } from '@/utils/imageCompressor';
 
@@ -28,6 +28,11 @@ export async function listTrackings(
   params: CityViewParams & { destination?: number } = {},
 ): Promise<Tracking[]> {
   const data = await boxFetch<Tracking[]>(`logistics/trackings/${queryString(params)}`);
+  return Array.isArray(data) ? data : [];
+}
+
+export async function listRemitos(params: CityViewParams = {}): Promise<CityRemito[]> {
+  const data = await boxFetch<CityRemito[]>(`logistics/remitos/${queryString(params)}`);
   return Array.isArray(data) ? data : [];
 }
 
