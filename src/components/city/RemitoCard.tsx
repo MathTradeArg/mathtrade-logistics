@@ -8,6 +8,7 @@ import { downloadRemitoFile } from '@/hooks/city/cityApi';
 import type { CityRemito, CityRemitoBox } from '@/types';
 import { downloadBlob, remitoFileName } from '@/utils/file';
 import { formatTradeCode } from '@/utils/tradeCode';
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 
 const labelOf = (box: CityRemitoBox) =>
@@ -55,6 +56,10 @@ export default function RemitoCard({ remito, viewParams = {} }: { remito: CityRe
         {remito.missing_count > 0 && (
           <p className="text-body text-gray-700">{remito.missing_count} sin comprobante</p>
         )}
+        <p className="mt-1 flex items-center gap-1 text-body text-gray-700">
+          <span>{open ? 'Ocultar juegos' : 'Ver juegos'}</span>
+          <ChevronDown size={16} aria-hidden="true" className={open ? 'rotate-180' : ''} />
+        </p>
       </button>
       <button type="button" onClick={openFile} disabled={downloading} className="staff-btn staff-btn-outline mt-3">
         {downloading ? 'Abriendo...' : 'Ver remito'}

@@ -16,6 +16,7 @@ import { EVENT_SHEETS, useXlsxExport } from '@/hooks/useXlsxExport';
 import type { CityRemito, Item, Tracking } from '@/types';
 import { EVENT_LOCATION_ID } from '@/constants/event';
 import { formatMoney, formatTradeCode, itemBoxLabel, itemShippingCost, trackingUnits } from '@/utils/tradeCode';
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 type Tab = 'boxes' | 'items';
@@ -52,6 +53,10 @@ function TrackingCard({ tracking, onOpenImage }: { tracking: Tracking; onOpenIma
           </p>
           <p className="text-body text-gray-700">
             {formatMoney(tracking.price)} en total · {totalUnits} unidades de tamaño
+          </p>
+          <p className="mt-1 flex items-center gap-1 text-body text-gray-700">
+            <span>{open ? 'Ocultar juegos' : 'Ver juegos'}</span>
+            <ChevronDown size={16} aria-hidden="true" className={open ? 'rotate-180' : ''} />
           </p>
         </button>
         {tracking.image && (
