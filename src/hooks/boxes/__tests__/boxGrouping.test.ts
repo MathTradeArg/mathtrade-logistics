@@ -1,5 +1,5 @@
 import { EVENT_LOCATION_ID } from '@/constants/event';
-import { boxContentsSummary, boxLaneDestination, boxMatchesLane, boxDestinationLabel, boxLabel, destinationLabel, goesViaHub, groupIncomingByOrigin, hasMixedDestinations, hasPendingIncomingItems, isAlreadyDelivered, isPackable, isPendingIncomingItem, boxOnwardDestinations, isTransitBox, splitByRoute, groupPackingDestinations, laneLabel, openBoxSubtitle, openBoxTitle, packerName, packingDestinationId, packingItemSubtitle, VIA_AMBA_DESTINATION_ID, VIA_AMBA_DESTINATION_LABEL } from '@/hooks/boxes/boxGrouping';
+import { boxContentsSummary, boxLaneDestination, boxMatchesLane, boxDestinationLabel, boxLabel, destinationLabel, goesViaHub, groupIncomingByOrigin, hasMixedDestinations, hasPendingIncomingItems, isAlreadyDelivered, isPackable, isPendingIncomingItem, boxOnwardDestinations, isTransitBox, splitByRoute, groupPackingDestinations, laneLabel, missingGamesLabel, openBoxSubtitle, openBoxTitle, packerName, packingDestinationId, packingItemSubtitle, VIA_AMBA_DESTINATION_ID, VIA_AMBA_DESTINATION_LABEL } from '@/hooks/boxes/boxGrouping';
 import type { Box, Item } from '@/types';
 
 const box = (overrides: Partial<Box> & Pick<Box, 'id' | 'origin' | 'origin_name'>): Box => ({
@@ -48,6 +48,38 @@ describe('boxGrouping', () => {
     expect(cordoba.readyCount).toBe(1);
     expect(cordoba.inOpenCount).toBe(1);
     expect(cordoba.closedBoxCount).toBe(0);
+  });
+
+  it('counts per destination the games that have not arrived yet, only at the event', () => {
+    const CORDOBA = 8;
+    const ROSARIO = 9;
+    const item = (id: number, location: number, name: string, status: number, extra: Partial<Item> = {}): Item => ({
+      id, title: `G${id}`, assigned_trade_code: id, status, location, location_name: name,
+      origin_location: EVENT_LOCATION_ID, ...extra,
+    });
+    const items: Item[] = [
+      item(1, CORDOBA, 'Córdoba', 5),
+      item(2, CORDOBA, 'Córdoba', 2),
+      item(3, CORDOBA, 'Córdoba', 4),
+      item(7, CORDOBA, 'Córdoba', 3),
+      item(4, CORDOBA, 'Córdoba', 6),
+      item(5, ROSARIO, 'Rosario', 5),
+      item(6, ROSARIO, 'Rosario', 5),
+      item(8, CORDOBA, 'Córdoba', 4, { origin_location: ROSARIO }),
+      item(9, CORDOBA, 'Córdoba', 1, { origin_location: ROSARIO }),
+      item(10, CORDOBA, 'Córdoba', 2, { origin_location: ROSARIO, via_meeting: true }),
+    ];
+    const boxes = [box({ id: 50, origin: EVENT_LOCATION_ID, origin_name: 'AMBA', destiny: ROSARIO, destination_name: 'Rosario', closed_at: null, math_items: [items[5]] })];
+
+    const [cordoba, rosario] = groupPackingDestinations(items, boxes, true, EVENT_LOCATION_ID);
+    expect(cordoba.missingCount).toBe(3);
+    expect(rosario.missingCount).toBe(0);
+    expect(missingGamesLabel(cordoba)).toBe('Faltan 3 juegos');
+    expect(missingGamesLabel(rosario)).toBe('Completa');
+    expect(missingGamesLabel({ missingCount: 1 })).toBe('Falta 1 juego');
+
+    const [cityCordoba] = groupPackingDestinations(items, [], false, ROSARIO);
+    expect(cityCordoba.missingCount).toBe(0);
   });
 
   it('packs city via_meeting items into a separate via-AMBA lane from direct AMBA', () => {
@@ -318,6 +350,7 @@ describe('boxGrouping', () => {
       expect(isPendingIncomingItem(it5)).toBe(false);
       expect(isPendingIncomingItem(it6)).toBe(false);
       expect(isPendingIncomingItem(it1)).toBe(true);
+      expect(isPendingIncomingItem({ status: 3 })).toBe(false);
       const box = { math_items: [it5, it6] } as unknown as Box;
       expect(hasPendingIncomingItems(box)).toBe(false);
       expect(hasPendingIncomingItems({ math_items: [it5, it1] } as unknown as Box)).toBe(true);

@@ -22,11 +22,16 @@ export const DELIVERED_STATUS = 6;
 /** Trade status of a game received at the event (AMBA). */
 export const RECEIVED_STATUS = 5;
 
+export const PACKED_AT_EVENT_STATUS = 3;
+
 export const isAlreadyDelivered = (item: { status?: number }): boolean => item.status === DELIVERED_STATUS;
+
+export const isReceivedAtEvent = (item: { status?: number }): boolean =>
+  item.status === RECEIVED_STATUS || item.status === PACKED_AT_EVENT_STATUS;
 
 /** A game that still has to arrive: not received (5) nor delivered (6). */
 export const isPendingIncomingItem = (item: { status?: number }): boolean =>
-  item.status !== RECEIVED_STATUS && item.status !== DELIVERED_STATUS;
+  !isReceivedAtEvent(item) && !isAlreadyDelivered(item);
 
 export function hasPendingIncomingItems(box: Box): boolean {
   return box.math_items.some(isPendingIncomingItem);
@@ -338,6 +343,7 @@ export type DestinationGroup = {
   destinationId: number;
   destinationName: string;
   readyCount: number;
+  missingCount: number;
   inOpenCount: number;
   closedBoxCount: number;
   /** Packed from a city, the games travel through the event (AMBA). */
@@ -393,6 +399,7 @@ export function groupPackingDestinations(
       destinationId: destId,
       destinationName: destName,
       readyCount: 0,
+      missingCount: 0,
       inOpenCount: 0,
       closedBoxCount: closedBoxesByDest.get(destId) || 0,
       viaHub: destId === VIA_AMBA_DESTINATION_ID,
@@ -402,6 +409,8 @@ export function groupPackingDestinations(
       current.readyCount += 1;
     } else if (openBoxed.has(item.id)) {
       current.inOpenCount += 1;
+    } else if (requirePackableStatus && !boxed.has(item.id) && isPendingIncomingItem(item) && arrivesAtHub(item)) {
+      current.missingCount += 1;
     }
     map.set(destId, current);
   });
@@ -420,6 +429,7 @@ export function groupPackingDestinations(
           ? VIA_AMBA_DESTINATION_LABEL
           : box.destination_name || `Destino ${box.destiny}`,
       readyCount: 0,
+      missingCount: 0,
       inOpenCount: isBoxOpen(box) ? box.math_items.length : 0,
       closedBoxCount: isBoxOpen(box) ? 0 : 1,
       viaHub: laneId === VIA_AMBA_DESTINATION_ID,
@@ -429,6 +439,15 @@ export function groupPackingDestinations(
   return Array.from(map.values()).sort((a, b) =>
     a.destinationName.localeCompare(b.destinationName),
   );
+}
+
+function arrivesAtHub(item: Pick<Item, 'origin_location' | 'via_meeting'>): boolean {
+  return item.origin_location === EVENT_LOCATION_ID || Boolean(item.via_meeting);
+}
+
+export function missingGamesLabel({ missingCount }: Pick<DestinationGroup, 'missingCount'>): string {
+  if (missingCount === 0) return 'Completa';
+  return missingCount === 1 ? 'Falta 1 juego' : `Faltan ${missingCount} juegos`;
 }
 
 export function findBoxForTrade(boxes: Box[], tradeId: number): Box | undefined {
