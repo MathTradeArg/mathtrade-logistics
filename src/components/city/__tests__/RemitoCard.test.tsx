@@ -53,6 +53,16 @@ describe('RemitoCard', () => {
     expect(screen.queryByText('00012 · Catan · Ana Paz')).not.toBeInTheDocument();
   });
 
+  it('hints that the card expands: Ver juegos closed, Ocultar juegos open', () => {
+    renderCard(remito);
+    const header = screen.getByRole('button', { name: /AMBA/ });
+    expect(header).toHaveTextContent('Ver juegos');
+    expect(header).not.toHaveTextContent('Ocultar juegos');
+    fireEvent.click(header);
+    expect(header).toHaveTextContent('Ocultar juegos');
+    expect(header).not.toHaveTextContent('Ver juegos');
+  });
+
   it('expands to list each box and its games', () => {
     renderCard(remito);
     fireEvent.click(screen.getByRole('button', { name: /AMBA/ }));

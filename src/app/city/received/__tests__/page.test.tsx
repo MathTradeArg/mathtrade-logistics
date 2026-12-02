@@ -90,6 +90,16 @@ describe('city received', () => {
     expect(screen.getByText(/00013 · Combo · De Lía Río → Eva Sol · .*1\.000,00/)).toBeInTheDocument();
   });
 
+  it('hints that the shipment card expands: Ver juegos closed, Ocultar juegos open', async () => {
+    render(<CityReceivedPage />);
+    const header = (await screen.findByText('Salta · AR123')).closest('button') as HTMLElement;
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(header).toHaveTextContent('Ver juegos');
+    fireEvent.click(header);
+    expect(header).toHaveTextContent('Ocultar juegos');
+    expect(header).not.toHaveTextContent('Ver juegos');
+  });
+
   it('mixes the AMBA remitos with the shipments in the Cajas list', async () => {
     (cityApi.listRemitos as jest.Mock).mockResolvedValue([remito]);
     render(<CityReceivedPage />);
